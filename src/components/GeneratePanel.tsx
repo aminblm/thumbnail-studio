@@ -1,0 +1,128 @@
+import { useState } from "react";
+import { AniBgError, generateBackground, getGeneration } from "../anibg/client";
+import { loadApiKey, saveApiKey } from "../domain/persistence";
+import type { Background, PaintTime } from "../domain/types";
+
+interface Props {
+  onPainted: (background: Background) => void;
+}
+
+const MAX_POLLS = 20;
+
+export function GeneratePanel({ onPainted }: Props) {
+  const [apiKey, setApiKey] = useState(() => loadApiKey(window.localStorage));
+  const [prompt, setPrompt] = useState("");
+  const [time, setTime] = useState<PaintTime>("sunset");
+  const [quality, setQuality] = useState<"2k" | "4k">("2k");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; buyUrl?: string } | null>(null);
+
+  function updateKey(value: string) {
+    setApiKey(value);
+    saveApiKey(window.localStorage, value);
+  }
+
+  async function handleGenerate() {
+    if (busy) return;
+    const key = apiKey.trim();
+    if (!key) {
+      setError({ message: "Add your AniBG API key first." });
+      return;
+    }
+    if (!prompt.trim()) {
+      setError({ message: "Describe the background you want." });
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setStatus("Painting…");
+    try {
+      let { job } = await generateBackground(key, { prompt: prompt.trim(), time, quality });
+      for (let attempt = 0; attempt < MAX_POLLS && job.status !== "done" && job.status !== "failed"; attempt++) {
+        job = await getGeneration(key, job.id, 30);
+        setStatus(`Painting… (${job.status})`);
+      }
+      if (job.status === "done" && job.image) {
+        onPainted({ kind: "painted", jobId: job.id, prompt: prompt.trim(), url: job.image.url });
+        setStatus("Painted and placed as your background.");
+      } else {
+        setStatus(null);
+        setError({ message: job.error ?? "The picture didn't come out. Your credits were returned." });
+      }
+    } catch (cause) {
+      setStatus(null);
+      setError(
+        cause instanceof AniBgError
+          ? { message: cause.message, buyUrl: cause.buyUrl }
+          : { message: "Could not reach AniBG. Check your connection." },
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="panel">
+      <summary>Paint a new background</summary>
+      <p className="field-hint">
+        Uses your AniBG key and paid credits: 2K costs 1 credit, 4K costs 2. Library backgrounds are free.
+      </p>
+      <label className="field">
+        <span>API key</span>
+        <input
+          type="password"
+          value={apiKey}
+          placeholder="anibg_…"
+          onChange={(event) => updateKey(event.target.value)}
+          autoComplete="off"
+        />
+      </label>
+      <label className="field">
+        <span>Prompt</span>
+        <textarea
+          rows={3}
+          value={prompt}
+          placeholder="empty school rooftop, chain-link fence, water tank"
+          onChange={(event) => setPrompt(event.target.value)}
+        />
+      </label>
+      <div className="field-row">
+        <label className="field">
+          <span>Time</span>
+          <select value={time} onChange={(event) => setTime(event.target.value as PaintTime)}>
+            {["day", "sunset", "night", "rain", "snow"].map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Quality</span>
+          <select value={quality} onChange={(event) => setQuality(event.target.value as "2k" | "4k")}>
+            <option value="2k">2K (1 credit)</option>
+            <option value="4k">4K (2 credits)</option>
+          </select>
+        </label>
+      </div>
+      <button type="button" className="wide" onClick={() => void handleGenerate()} disabled={busy}>
+        {busy ? "Painting…" : "Paint background"}
+      </button>
+      {status && <p className="notice">{status}</p>}
+      {error && (
+        <p className="notice is-error" role="alert">
+          {error.message}
+          {error.buyUrl && (
+            <>
+              {" "}
+              <a href={error.buyUrl} target="_blank" rel="noreferrer">
+                Buy credits
+              </a>
+            </>
+          )}
+        </p>
+      )}
+    </details>
+  );
+}
