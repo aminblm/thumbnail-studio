@@ -1,4 +1,4 @@
-import type { PaintTime, Scene, TimeOfDay } from "../domain/types";
+import type { PaintTime, Quality, Scene, TimeOfDay } from "../domain/types";
 
 const API_BASE = "https://anibg.com/api/v1";
 
@@ -165,7 +165,7 @@ function authHeaders(apiKey: string): Record<string, string> {
 export interface GenerateInput {
   prompt: string;
   time: PaintTime;
-  quality: "2k" | "4k";
+  quality: Quality;
 }
 
 export interface GenerateResult {
@@ -203,4 +203,14 @@ export async function getGeneration(
   if (!response.ok) throw await toError(response);
   const body = (await response.json()) as { job?: RawJob };
   return mapJob(body.job ?? {});
+}
+
+/** User-facing text for anything a request can throw. */
+export function errorMessage(cause: unknown): string {
+  if (cause instanceof AniBgError) {
+    return cause.retryAfterSeconds
+      ? `${cause.message} Try again in ${cause.retryAfterSeconds}s.`
+      : cause.message;
+  }
+  return "Could not reach AniBG. Check your connection.";
 }

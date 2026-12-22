@@ -9,8 +9,7 @@ import {
 } from "../domain/layout";
 import type { EditorAction } from "../domain/store";
 import { CANVAS_HEIGHT, CANVAS_WIDTH, type TextLayer } from "../domain/types";
-import type { DrawableImage } from "../render/draw";
-import { drawThumbnail } from "../render/draw";
+import { drawThumbnail, type DrawableImage } from "../render/draw";
 
 interface Props {
   background: DrawableImage | null;
@@ -25,9 +24,12 @@ interface Point {
   y: number;
 }
 
-type Drag =
-  | { kind: "move"; startLayer: TextLayer; startPoint: Point }
-  | { kind: "resize"; handle: HandleId; startLayer: TextLayer; startPoint: Point };
+interface DragStart {
+  startLayer: TextLayer;
+  startPoint: Point;
+}
+
+type Drag = ({ kind: "move" } | { kind: "resize"; handle: HandleId }) & DragStart;
 
 export function CanvasStage({ background, layers, selectedId, fontsReady, dispatch }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -106,7 +108,7 @@ export function CanvasStage({ background, layers, selectedId, fontsReady, dispat
     }
     if (preview) {
       const patch =
-        drag.kind === "move" ? { x: preview.x, y: preview.y } : { fontSize: preview.fontSize };
+        drag.kind === "move" ? { x: preview.x, y: preview.y } : { fontSize: preview.fontSize, strokeWidth: preview.strokeWidth };
       dispatch({ type: "updateLayer", id: drag.startLayer.id, patch });
     }
     setPreview(null);

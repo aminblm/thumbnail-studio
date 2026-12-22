@@ -125,6 +125,22 @@ describe("resizeLayer", () => {
     expect(resizeLayer(layer, "se", 100000, 0, measure).fontSize).toBe(400);
     expect(resizeLayer(layer, "se", -100000, 0, measure).fontSize).toBe(8);
   });
+
+  it("keeps the opposite corner fixed when the north-west handle is dragged", () => {
+    const layer = { ...base, text: "hello", fontSize: 40 };
+    // box is 50x48 centred at (640, 360), so its south-east corner is (665, 384)
+    const resized = resizeLayer(layer, "nw", -50, 0, measure);
+    expect(resized.fontSize).toBe(80);
+    const box = measureLayerBox(resized, measure);
+    expect(box.x + box.width).toBeCloseTo(665);
+    expect(box.y + box.height).toBeCloseTo(384);
+  });
+
+  it("keeps the outline proportional to the text", () => {
+    const layer = { ...base, text: "hello", fontSize: 40, strokeWidth: 4 };
+    const resized = resizeLayer(layer, "se", 50, 0, measure);
+    expect(resized.strokeWidth / resized.fontSize).toBeCloseTo(4 / 40, 1);
+  });
 });
 
 describe("nudge", () => {

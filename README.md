@@ -27,3 +27,5 @@ AniBG images are served with `access-control-allow-origin: *`, so the canvas sta
 - `src/anibg/` – API client.
 - `src/render/` – canvas drawing and PNG export.
 - `src/components/` – canvas stage and editing panels.
+- `src/hooks/` – React hooks such as background image loading.
+- `src/fonts.ts`, `src/presets.ts` – bundled fonts and text style presets.

@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  AniBgError,
+  errorMessage,
   randomBackground,
   searchBackgrounds,
   type SearchResult,
 } from "../anibg/client";
-import type { Background, Scene, TimeOfDay } from "../domain/types";
+import { TIME_OF_DAY, type Background, type Scene, type TimeOfDay, type TimeVariant } from "../domain/types";
 
 interface Props {
   currentUrl: string | null;
@@ -14,8 +14,12 @@ interface Props {
 
 const PAGE_SIZE = 24;
 
+function imageForTime(scene: Scene, time: TimeOfDay): TimeVariant {
+  return scene.images.find((variant) => variant.time === time) ?? scene.images[0]!;
+}
+
 function libraryBackground(scene: Scene, time: TimeOfDay): Background | null {
-  const image = scene.images.find((variant) => variant.time === time) ?? scene.images[0];
+  const image = imageForTime(scene, time);
   if (!image) return null;
   return { kind: "library", sceneId: scene.id, title: scene.title, time: image.time, url: image.url };
 }
@@ -30,7 +34,7 @@ function SceneCard({
   onSelect: (background: Background) => void;
 }) {
   const [time, setTime] = useState<TimeOfDay>(scene.hero);
-  const image = scene.images.find((variant) => variant.time === time) ?? scene.images[0]!;
+  const image = imageForTime(scene, time);
   return (
     <div className={`scene-card${activeUrl === image.url ? " is-active" : ""}`}>
       <button
@@ -69,10 +73,6 @@ export function BackgroundPanel({ currentUrl, onSelect }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function describeError(cause: unknown): string {
-    return cause instanceof AniBgError ? cause.message : "Could not reach AniBG. Check your connection.";
-  }
-
   async function search(q: string, time: TimeOfDay | "", offset = 0) {
     setLoading(true);
     setError(null);
@@ -89,7 +89,7 @@ export function BackgroundPanel({ currentUrl, onSelect }: Props) {
           : page,
       );
     } catch (cause) {
-      setError(describeError(cause));
+      setError(errorMessage(cause));
     } finally {
       setLoading(false);
     }
@@ -97,8 +97,6 @@ export function BackgroundPanel({ currentUrl, onSelect }: Props) {
 
   useEffect(() => {
     void search("", "");
-    // Only the first load is automatic; later searches come from the form.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function handleSubmit(event: FormEvent) {
@@ -114,7 +112,7 @@ export function BackgroundPanel({ currentUrl, onSelect }: Props) {
       const background = libraryBackground(scene, timeFilter || scene.hero);
       if (background) onSelect(background);
     } catch (cause) {
-      setError(describeError(cause));
+      setError(errorMessage(cause));
     } finally {
       setLoading(false);
     }
@@ -137,9 +135,11 @@ export function BackgroundPanel({ currentUrl, onSelect }: Props) {
           aria-label="Time of day"
         >
           <option value="">any time</option>
-          <option value="day">day</option>
-          <option value="sunset">sunset</option>
-          <option value="night">night</option>
+          {TIME_OF_DAY.map((time) => (
+            <option key={time} value={time}>
+              {time}
+            </option>
+          ))}
         </select>
         <button type="submit" disabled={loading}>
           Search

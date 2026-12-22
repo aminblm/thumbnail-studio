@@ -3,9 +3,13 @@ export const CANVAS_HEIGHT = 720;
 
 export type TimeOfDay = "day" | "sunset" | "night";
 export type PaintTime = TimeOfDay | "rain" | "snow";
+export type Quality = "2k" | "4k";
+
+export const TIME_OF_DAY: readonly TimeOfDay[] = ["day", "sunset", "night"];
+export const PAINT_TIMES: readonly PaintTime[] = ["day", "sunset", "night", "rain", "snow"];
 
 /** A picture of a scene at one time of day, as the AniBG API lists it. */
-export interface SceneImage {
+export interface TimeVariant {
   time: TimeOfDay;
   url: string;
 }
@@ -19,7 +23,7 @@ export interface Scene {
   hero: TimeOfDay;
   page: string;
   alt: string;
-  images: SceneImage[];
+  images: TimeVariant[];
 }
 
 /** What sits behind the text: a library picture or a painted one. */

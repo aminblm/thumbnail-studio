@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { AniBgError, generateBackground, getGeneration } from "../anibg/client";
+import { AniBgError, errorMessage, generateBackground, getGeneration } from "../anibg/client";
 import { loadApiKey, saveApiKey } from "../domain/persistence";
-import type { Background, PaintTime } from "../domain/types";
+import { PAINT_TIMES, type Background, type PaintTime, type Quality } from "../domain/types";
 
 interface Props {
   onPainted: (background: Background) => void;
@@ -13,7 +13,7 @@ export function GeneratePanel({ onPainted }: Props) {
   const [apiKey, setApiKey] = useState(() => loadApiKey(window.localStorage));
   const [prompt, setPrompt] = useState("");
   const [time, setTime] = useState<PaintTime>("sunset");
-  const [quality, setQuality] = useState<"2k" | "4k">("2k");
+  const [quality, setQuality] = useState<Quality>("2k");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<{ message: string; buyUrl?: string } | null>(null);
@@ -38,25 +38,29 @@ export function GeneratePanel({ onPainted }: Props) {
     setError(null);
     setStatus("Painting…");
     try {
-      let { job } = await generateBackground(key, { prompt: prompt.trim(), time, quality });
+      const started = await generateBackground(key, { prompt: prompt.trim(), time, quality });
+      let job = started.job;
       for (let attempt = 0; attempt < MAX_POLLS && job.status !== "done" && job.status !== "failed"; attempt++) {
         job = await getGeneration(key, job.id, 30);
         setStatus(`Painting… (${job.status})`);
       }
       if (job.status === "done" && job.image) {
         onPainted({ kind: "painted", jobId: job.id, prompt: prompt.trim(), url: job.image.url });
-        setStatus("Painted and placed as your background.");
-      } else {
+        setStatus(
+          `Painted and placed as your background${started.credits ? ` (${started.credits.total} credits left)` : ""}.`,
+        );
+      } else if (job.status === "failed") {
         setStatus(null);
         setError({ message: job.error ?? "The picture didn't come out. Your credits were returned." });
+      } else {
+        setStatus("Still painting. The job continues in your AniBG account; check back in a moment.");
       }
     } catch (cause) {
       setStatus(null);
-      setError(
-        cause instanceof AniBgError
-          ? { message: cause.message, buyUrl: cause.buyUrl }
-          : { message: "Could not reach AniBG. Check your connection." },
-      );
+      setError({
+        message: errorMessage(cause),
+        buyUrl: cause instanceof AniBgError ? cause.buyUrl : undefined,
+      });
     } finally {
       setBusy(false);
     }
@@ -91,7 +95,7 @@ export function GeneratePanel({ onPainted }: Props) {
         <label className="field">
           <span>Time</span>
           <select value={time} onChange={(event) => setTime(event.target.value as PaintTime)}>
-            {["day", "sunset", "night", "rain", "snow"].map((value) => (
+            {PAINT_TIMES.map((value) => (
               <option key={value} value={value}>
                 {value}
               </option>
@@ -100,7 +104,7 @@ export function GeneratePanel({ onPainted }: Props) {
         </label>
         <label className="field">
           <span>Quality</span>
-          <select value={quality} onChange={(event) => setQuality(event.target.value as "2k" | "4k")}>
+          <select value={quality} onChange={(event) => setQuality(event.target.value as Quality)}>
             <option value="2k">2K (1 credit)</option>
             <option value="4k">4K (2 credits)</option>
           </select>

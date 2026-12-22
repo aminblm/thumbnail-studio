@@ -69,7 +69,7 @@ export function createLayer(id: string, text = "Your text"): TextLayer {
     strokeColor: "#000000",
     strokeWidth: 6,
     shadow: true,
-    bold: false,
+    bold: true,
     italic: false,
     align: "center",
   };

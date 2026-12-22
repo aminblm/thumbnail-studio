@@ -121,7 +121,8 @@ export function hitHandle(box: Rect, point: Point, size = HANDLE_SIZE): HandleId
 
 /**
  * Scales a layer from a corner drag. dx/dy are cumulative since the drag
- * started, and the layer passed in must be the one from drag start.
+ * started, and the layer passed in must be the one from drag start. The
+ * corner opposite the dragged handle stays put.
  */
 export function resizeLayer(
   layer: TextLayer,
@@ -137,7 +138,30 @@ export function resizeLayer(
   const halfWidth = Math.max(box.width / 2, 1);
   const factor = Math.max(0.05, (halfWidth + delta) / halfWidth);
   const fontSize = clamp(Math.round(layer.fontSize * factor), MIN_FONT_SIZE, MAX_FONT_SIZE);
-  return { ...layer, fontSize };
+  const resized: TextLayer = {
+    ...layer,
+    fontSize,
+    strokeWidth: clamp(Math.round(layer.strokeWidth * (fontSize / layer.fontSize)), 0, 40),
+  };
+  const anchor = OPPOSITE_HANDLE[handle];
+  const oldAnchor = cornerPoint(box, anchor);
+  const newAnchor = cornerPoint(measureLayerBox(resized, measure), anchor);
+  return { ...resized, x: resized.x + (oldAnchor.x - newAnchor.x), y: resized.y + (oldAnchor.y - newAnchor.y) };
+}
+
+const OPPOSITE_HANDLE: Record<HandleId, HandleId> = { nw: "se", ne: "sw", sw: "ne", se: "nw" };
+
+function cornerPoint(box: Rect, corner: HandleId): Point {
+  switch (corner) {
+    case "nw":
+      return { x: box.x, y: box.y };
+    case "ne":
+      return { x: box.x + box.width, y: box.y };
+    case "sw":
+      return { x: box.x, y: box.y + box.height };
+    case "se":
+      return { x: box.x + box.width, y: box.y + box.height };
+  }
 }
 
 export function nudge(layer: TextLayer, dx: number, dy: number): TextLayer {

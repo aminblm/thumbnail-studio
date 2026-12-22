@@ -4,6 +4,7 @@ import { CanvasStage } from "./components/CanvasStage";
 import { GeneratePanel } from "./components/GeneratePanel";
 import { LayersPanel } from "./components/LayersPanel";
 import { TextPanel } from "./components/TextPanel";
+import { nudge } from "./domain/layout";
 import { PROJECT_STORAGE_KEY, parseProject, serializeProject } from "./domain/persistence";
 import { initialEditorState, reducer } from "./domain/store";
 import { loadBundledFonts } from "./fonts";
@@ -79,10 +80,11 @@ export function App() {
       const delta = deltas[event.key];
       if (delta) {
         event.preventDefault();
+        const moved = nudge(selected, delta[0], delta[1]);
         dispatch({
           type: "updateLayer",
           id: selected.id,
-          patch: { x: selected.x + delta[0], y: selected.y + delta[1] },
+          patch: { x: moved.x, y: moved.y },
           transient: true,
         });
         dispatch({ type: "endTransient" });
